@@ -1,10 +1,8 @@
 #!/data/data/com.termux/files/usr/bin/env sh
 
 # Some necessary environment variables
-GITHUB_URL="https://github.com/Saikatsaha1996/Termux-LXC-Guide"
-export HOME="/data/data/com.termux/files/home"
-GITHUB_DIR="${HOME}/$(basename "${GITHUB_URL}")"
-DEPENDENCIES="lxc tsu nano mount-utils pulseaudio termux-tools dos2unix curl git iptables dnsmasq"
+GITHUB_DIR="$(dirname $(realpath $0))"
+DEPENDENCIES="lxc sudo nano mount-utils pulseaudio termux-tools dos2unix curl git iptables dnsmasq"
 export TMPDIR="$(dirname "$(mktemp -u)")"
 
 clear 2>/dev/null
@@ -21,9 +19,9 @@ clear 2>/dev/null
 
 # Set correct permissions for configurations directory
 # Helpful if you create new configs on the go and don't want to chown, chgrp and chmod them every time to be Termux compatible
-sudo test -d "${GITHUB_DIR}" && export SUDO_USER="$(sudo /system/bin/pm list packages -U com.termux | grep -F "package:com.termux " | sed 's/.*://')" || exit 1
-sudo chown -R "${SUDO_USER}:${SUDO_USER}" "${GITHUB_DIR}" || exit 1
-sudo chgrp -R "${SUDO_USER}" "${GITHUB_DIR}"
+export TERMUX_UID="$(sudo /system/bin/pm list packages -U com.termux | grep -F "package:com.termux " | sed 's/.*://')" || exit 1
+sudo chown -R "${TERMUX_UID}:${TERMUX_UID}" "${GITHUB_DIR}" || exit 1
+sudo chgrp -R "${TERMUX_UID}" "${GITHUB_DIR}"
 sudo restorecon -R "${GITHUB_DIR}" 2>/dev/null >/dev/null
 chmod 755 "${GITHUB_DIR}"
 cd "${GITHUB_DIR}"
@@ -40,11 +38,14 @@ done
 # Correctly configure LXC
 # Fixes colors, network, etc.
 mkdir -p "${PREFIX}/etc/lxc"
-sudo chown -R "${SUDO_USER}:${SUDO_USER}" "${PREFIX}/etc/lxc"
-sudo chgrp -R "${SUDO_USER}" "${PREFIX}/etc/lxc"
+sudo chown -R "${TERMUX_UID}:${TERMUX_UID}" "${PREFIX}/etc/lxc"
+sudo chgrp -R "${TERMUX_UID}" "${PREFIX}/etc/lxc"
 sudo restorecon -R "${PREFIX}/etc/lxc" 2>/dev/null >/dev/null
 chmod 700 "${PREFIX}/etc/lxc"
 rm -rf "${PREFIX}/etc/lxc/default.conf"
+
+cp "${GITHUB_DIR}/src/required-lxc-configuration/scripts/utils/utils.pre-start.sh" "${PREFIX}/bin/"
+cp "${GITHUB_DIR}/src/required-lxc-configuration/scripts/utils/utils.post-stop.sh" "${PREFIX}/bin/"
 
 required_configuration='lxc.net.0.type = veth
 lxc.net.0.link = lxcbr0
@@ -72,16 +73,16 @@ lxc.mount.entry = /data/data/com.termux/files/usr/tmp tmp none bind,realtime,opt
 # Mount binfmt_misc
 lxc.mount.entry = /proc/sys/fs/binfmt_misc proc/sys/fs/binfmt_misc none bind,optional,create=dir 0 0
 
-lxc.hook.pre-start = "'${GITHUB_DIR}'/src/required-lxc-configuration/scripts/utils/utils.pre-start.sh"
-lxc.hook.post-stop = "'${GITHUB_DIR}'/src/required-lxc-configuration/scripts/utils/utils.post-stop.sh"
+lxc.hook.pre-start = "'${PREFIX}'/bin/utils.pre-start.sh"
+lxc.hook.post-stop = "'${PREFIX}'/bin/utils.post-stop.sh"
 # Uncomment "lxc.cgroup.memory.limit_in_bytes" to limit max RAM usage allowed for the container (remove the #)
 # lxc.cgroup.memory.limit_in_bytes = 3G'
 echo "${required_configuration}" > "${PREFIX}/etc/lxc/default.conf"
-sudo chown "${SUDO_USER}:${SUDO_USER}" "${PREFIX}/etc/lxc/default.conf"
-sudo chgrp "${SUDO_USER}" "${PREFIX}/etc/lxc/default.conf"
+sudo chown "${TERMUX_UID}:${TERMUX_UID}" "${PREFIX}/etc/lxc/default.conf"
+sudo chgrp "${TERMUX_UID}" "${PREFIX}/etc/lxc/default.conf"
 sudo restorecon "${PREFIX}/etc/lxc/default.conf" 2>/dev/null >/dev/null
 chmod 644 "${PREFIX}/etc/lxc/default.conf"
-sudo sh -c "export SUDO_USER='${SUDO_USER}'; src/required-lxc-configuration/scripts/utils/utils.lxc-net.configuration.sh" || exit 1
+sudo sh -c "export SUDO_USER='${TERMUX_UID}'; src/required-lxc-configuration/scripts/utils/utils.lxc-net.configuration.sh" || exit 1
 
 echo "
  Termux LXC configurations completed.
