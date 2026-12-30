@@ -47,6 +47,11 @@ rm -rf "${PREFIX}/etc/lxc/default.conf"
 cp "${GITHUB_DIR}/src/required-lxc-configuration/scripts/utils/utils.pre-start.sh" "${PREFIX}/bin/"
 cp "${GITHUB_DIR}/src/required-lxc-configuration/scripts/utils/utils.post-stop.sh" "${PREFIX}/bin/"
 
+heap_config="/dev/ion dev/ion none bind,optional,create=file 0 0"
+if [ -e /dev/dma_heap ]; then
+  heap_config="lxc.mount.entry = /dev/dma_heap dev/dma_heap none bind,optional,create=dir 0 0"
+fi
+
 required_configuration='lxc.net.0.type = veth
 lxc.net.0.link = lxcbr0
 lxc.net.0.flags = up
@@ -68,7 +73,7 @@ lxc.mount.entry = /sdcard sdcard none bind,optional,create=dir 0 0
 lxc.mount.entry = /dev/dri/card0 dev/dri/card0 none bind,optional,create=file 0 0
 lxc.mount.entry = /dev/dri/renderD128 dev/dri/renderD128 none bind,optional,create=file 0 0
 lxc.mount.entry = /dev/kgsl-3d0 dev/kgsl-3d0 none bind,optional,create=file 0 0
-lxc.mount.entry = /dev/ion dev/ion none bind,optional,create=file 0 0
+'${heap_config}'
 lxc.mount.entry = /data/data/com.termux/files/usr/tmp tmp none bind,realtime,optional 0 0
 # Mount binfmt_misc
 lxc.mount.entry = /proc/sys/fs/binfmt_misc proc/sys/fs/binfmt_misc none bind,optional,create=dir 0 0
